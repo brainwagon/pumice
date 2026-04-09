@@ -197,12 +197,33 @@ TEMPLATE = """
 </html>
 """
 
+def get_directory_listing(slug: str):
+    """Generate an HTML listing for a directory slug, or return None if not a directory."""
+    dir_path = WIKI_DIR / slug
+    if not dir_path.is_dir():
+        return None
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    title = slug.split("/")[-1].replace("-", " ").title()
+    items = sorted(dir_path.rglob("*.md"), key=lambda p: p.stem)
+    links = []
+    for md_file in items:
+        rel = md_file.relative_to(WIKI_DIR)
+        page_slug = str(rel.with_suffix(""))
+        meta = indexer.path_to_metadata.get(rel, {})
+        label = meta.get("title", rel.stem.replace("-", " ").title())
+        links.append(f'<li><a href="{ROOT_PATH}/{page_slug}">{label}</a></li>')
+    html = f"<h1>{title}</h1>\n<ul>\n" + "\n".join(links) + "\n</ul>"
+    return html, now, now
+
 def get_rendered_page(slug: str):
     rel_path = indexer.get_path_for_slug(slug)
     if not rel_path:
         # Try finding by title if slug doesn't match
         rel_path = indexer.get_path_for_title(slug.replace("-", " ").title())
         if not rel_path:
+            listing = get_directory_listing(slug)
+            if listing:
+                return listing
             raise HTTPException(status_code=404, detail="Page not found")
 
     md_file = WIKI_DIR / rel_path
