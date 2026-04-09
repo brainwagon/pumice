@@ -1,105 +1,91 @@
-# Shakespeare Wiki — Hosting Guide
+# Pumice
 
-This guide explains how to host the Pumice wiki application at `datawagon.org/shakespeare` using Caddy as a reverse proxy.
+A lightweight wiki server that serves a directory of Markdown files as a website. Features `[[wiki link]]` syntax, YAML frontmatter, automatic HTML caching, and mtime-based cache invalidation.
 
-## Prerequisites
+## Requirements
 
 - Python 3.10+
-- Caddy installed on the server.
+- Caddy (or any reverse proxy) if hosting at a subpath
 
-## 1. Application & Virtual Environment Setup
+## Setup
 
-Ensure the `pumice.py` script and the `wiki/` directory are in the same folder on your server (e.g., `/home/markv/pumice/`).
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install fastapi uvicorn markdown pyyaml
+```
 
-### Configuration via Environment Variables
-
-The application can be configured using the following environment variables:
-
-- `WIKI_ROOT_PATH`: The URL prefix for the application (e.g., `/shakespeare`). Defaults to an empty string.
-- `WIKI_DIR`: The path to the directory containing your Markdown files. Defaults to `wiki`.
-- `WIKI_CACHE_DIR`: The path to the directory where rendered HTML will be cached. Defaults to `cache`.
-
-### Run with a Custom Directory
-
-To serve Markdown contents from a different directory (e.g., `/home/markv/notes/`), you can run the server like this:
+## Running
 
 ```bash
 source venv/bin/activate
-WIKI_DIR=/home/markv/notes/ python3 wiki_app.py
+python3 pumice.py
 ```
 
-### Create and Configure Virtual Environment
+Serves on `http://localhost:8000`. Point a browser at it and it will render `index.md` from the wiki directory.
 
-1.  **Create the virtual environment:**
-    ```bash
-    cd /home/markv/pumice
-    python3 -m venv venv
-    ```
+## Configuration
 
-2.  **Activate the environment and install dependencies:**
-    ```bash
-    source venv/bin/activate
-    pip install fastapi uvicorn markdown pyyaml
-    ```
+All configuration is via environment variables:
 
-## 2. Systemd Service (Recommended)
+| Variable | Default | Description |
+|---|---|---|
+| `WIKI_DIR` | `wiki` | Path to the directory containing Markdown files |
+| `WIKI_TITLE` | `Wiki` | Site name shown in the nav bar and page titles |
+| `WIKI_ROOT_PATH` | _(empty)_ | URL prefix when hosted at a subpath (e.g. `/notes`) |
+| `WIKI_CACHE_DIR` | `cache` | Directory where rendered HTML is cached |
 
-To ensure the wiki runs in the background and starts automatically on boot, create a systemd service file.
+Example:
 
-**File:** `/etc/systemd/system/shakespeare-wiki.service`
+```bash
+WIKI_TITLE="My Notes" WIKI_DIR=/home/user/notes python3 pumice.py
+```
+
+## Wiki Syntax
+
+Pages are standard Markdown with two additions:
+
+- **YAML frontmatter** — optional `title:` and other metadata between `---` fences at the top of a file
+- **Wiki links** — `[[Page Title]]` links to another page by title; `[[Page Title|label]]` uses a custom label. Broken links are shown in red with a tooltip.
+
+Page titles are resolved from (in order): frontmatter `title:`, first H1 heading, or filename.
+
+## Hosting at a Subpath (Caddy)
+
+Set `WIKI_ROOT_PATH` to the subpath and configure Caddy to reverse-proxy to port 8000:
+
+```caddy
+example.com {
+    handle_path /notes* {
+        reverse_proxy localhost:8000
+    }
+}
+```
+
+```bash
+WIKI_ROOT_PATH=/notes WIKI_TITLE="My Notes" WIKI_DIR=/path/to/notes python3 pumice.py
+```
+
+## Systemd Service
+
 ```ini
 [Unit]
-Description=Pumice Wiki FastAPI App
+Description=Pumice Wiki
 After=network.target
 
 [Service]
-User=markv
-WorkingDirectory=/home/markv/pumice
-Environment="WIKI_ROOT_PATH=/shakespeare"
-Environment="WIKI_DIR=wiki"
-Environment="WIKI_CACHE_DIR=cache"
-# CRITICAL: Ensure this path matches your venv location exactly
-ExecStart=/home/markv/pumice/venv/bin/python3 pumice.py
+User=youruser
+WorkingDirectory=/path/to/pumice
+Environment="WIKI_TITLE=My Notes"
+Environment="WIKI_DIR=/path/to/notes"
+Environment="WIKI_ROOT_PATH=/notes"
+ExecStart=/path/to/pumice/venv/bin/python3 pumice.py
 Restart=always
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-**Commands:**
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable pumice-wiki
-sudo systemctl start pumice-wiki
-```
+## Caching
 
-## 3. Troubleshooting "Start request repeated too quickly"
-
-If the service fails to start and you see "exit-code" in the logs, check for the following:
-
-1.  **Port Conflict:** Another process may already be using port 8000. Check with:
-    ```bash
-    sudo lsof -i :8000
-    ```
-    If you find a running `python3 wiki_app.py`, kill it before starting the service.
-
-2.  **Venv Path:** Double-check that `ExecStart` in the service file points to the absolute path of the `python3` binary *inside* your `venv`.
-
-3.  **Permissions:** Ensure the `User` specified in the service file has read/write permissions for the application directory and the `cache/` folder.
-
-## 4. Caddy Configuration
-
-Add the following to your `Caddyfile` at `datawagon.org`:
-
-```caddy
-datawagon.org {
-    # ... your existing config ...
-
-    handle_path /shakespeare* {
-        reverse_proxy localhost:8000
-    }
-}
-```
-
-## 5. Caching
-The application automatically caches rendered HTML in a `cache/` directory. If you update a Markdown file in the `wiki/` folder, the app will detect the change and re-render that page on the next request.
+Rendered HTML is cached in `WIKI_CACHE_DIR`. The cache for a page is automatically invalidated when the source `.md` file is modified — no restart needed.

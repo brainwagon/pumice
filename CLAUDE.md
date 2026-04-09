@@ -27,6 +27,7 @@ python3 pumice.py
 The app serves on `http://localhost:8000` (or at a custom `WIKI_ROOT_PATH` if set).
 
 ### Configuration via Environment Variables
+- `WIKI_TITLE`: Site name shown in nav and page titles (defaults to `Wiki`)
 - `WIKI_ROOT_PATH`: URL prefix for the app (e.g., `/shakespeare`, defaults to empty string)
 - `WIKI_DIR`: Path to Markdown content directory (defaults to `wiki`)
 - `WIKI_CACHE_DIR`: Path to HTML cache directory (defaults to `cache`)
@@ -101,7 +102,7 @@ Single-template design (`pumice.py`, line 137–193) includes:
 ### Local Testing Before Deploy
 ```bash
 # Test with custom content directory and root path
-WIKI_ROOT_PATH=/shakespeare WIKI_DIR=wiki python3 pumice.py
+WIKI_TITLE="Shakespeare" WIKI_ROOT_PATH=/shakespeare WIKI_DIR=wiki python3 pumice.py
 ```
 
 ### Deploy to Production

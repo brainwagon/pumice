@@ -87,6 +87,7 @@ class WikiLinkExtension(markdown.extensions.Extension):
         md.inlinePatterns.register(wikilink_pattern, "wikilink", 175)
 
 ROOT_PATH = os.getenv("WIKI_ROOT_PATH", "").rstrip("/")
+WIKI_TITLE = os.getenv("WIKI_TITLE", "Wiki")
 
 class WikiLinkPattern(markdown.inlinepatterns.Pattern):
     def __init__(self, pattern, indexer):
@@ -145,7 +146,7 @@ TEMPLATE = """
 <html>
 <head>
     <meta charset="utf-8">
-    <title>{title} - Shakespeare Wiki</title>
+    <title>{title} - {wiki_title}</title>
     <style>
         body {{
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -184,9 +185,7 @@ TEMPLATE = """
 </head>
 <body>
     <nav>
-        <a href="{root_path}/">🏠 Home</a>
-        <a href="{root_path}/overview">📚 Overview</a>
-        <a href="{root_path}/concepts/tragedies">🎭 Tragedies</a>
+        <a href="{root_path}/">{wiki_title}</a>
     </nav>
     <div class="content">
         {content}
@@ -228,7 +227,7 @@ def get_rendered_page(slug: str):
 async def read_index():
     html_content, updated, converted = get_rendered_page("index")
     return HTMLResponse(
-        content=TEMPLATE.format(title="Index", root_path=ROOT_PATH, content=html_content, updated=updated, converted=converted),
+        content=TEMPLATE.format(title="Index", wiki_title=WIKI_TITLE, root_path=ROOT_PATH, content=html_content, updated=updated, converted=converted),
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"}
     )
 
@@ -244,7 +243,7 @@ async def read_page(path: str):
     title = metadata.get("title", path.replace("-", " ").title())
 
     return HTMLResponse(
-        content=TEMPLATE.format(title=title, root_path=ROOT_PATH, content=html_content, updated=updated, converted=converted),
+        content=TEMPLATE.format(title=title, wiki_title=WIKI_TITLE, root_path=ROOT_PATH, content=html_content, updated=updated, converted=converted),
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"}
     )
 
