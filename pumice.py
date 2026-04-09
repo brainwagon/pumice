@@ -185,7 +185,7 @@ TEMPLATE = """
 </head>
 <body>
     <nav>
-        <a href="{root_path}/">{wiki_title}</a>
+        {breadcrumb}
     </nav>
     <div class="content">
         {content}
@@ -223,11 +223,24 @@ def get_rendered_page(slug: str):
 
     return html_content, datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M:%S"), converted
 
+def make_breadcrumb(path: str) -> str:
+    parts = path.strip("/").split("/") if path.strip("/") else []
+    crumbs = [f'<a href="{ROOT_PATH}/">{WIKI_TITLE}</a>']
+    for i, part in enumerate(parts):
+        href = ROOT_PATH + "/" + "/".join(parts[:i+1])
+        label = part.replace("-", " ").title()
+        if i < len(parts) - 1:
+            crumbs.append(f'<a href="{href}">{label}</a>')
+        else:
+            crumbs.append(f'<span>{label}</span>')
+    return " › ".join(crumbs)
+
 @app.get("/", response_class=HTMLResponse)
 async def read_index():
     html_content, updated, converted = get_rendered_page("index")
+    breadcrumb = f'<a href="{ROOT_PATH}/">{WIKI_TITLE}</a>'
     return HTMLResponse(
-        content=TEMPLATE.format(title="Index", wiki_title=WIKI_TITLE, root_path=ROOT_PATH, content=html_content, updated=updated, converted=converted),
+        content=TEMPLATE.format(title="Index", wiki_title=WIKI_TITLE, root_path=ROOT_PATH, breadcrumb=breadcrumb, content=html_content, updated=updated, converted=converted),
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"}
     )
 
@@ -243,7 +256,7 @@ async def read_page(path: str):
     title = metadata.get("title", path.replace("-", " ").title())
 
     return HTMLResponse(
-        content=TEMPLATE.format(title=title, wiki_title=WIKI_TITLE, root_path=ROOT_PATH, content=html_content, updated=updated, converted=converted),
+        content=TEMPLATE.format(title=title, wiki_title=WIKI_TITLE, root_path=ROOT_PATH, breadcrumb=make_breadcrumb(path), content=html_content, updated=updated, converted=converted),
         headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"}
     )
 
