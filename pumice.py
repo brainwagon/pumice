@@ -191,7 +191,7 @@ TEMPLATE = """
         {content}
     </div>
     <footer style="margin-top: 2rem; font-size: 0.8rem; color: #777; text-align: center;">
-        Last updated: {updated} &mdash; Served from Markdown, automatically converted and cached by <a href="https://github.com/brainwagon/pumice" style="color: #999;"><em>Pumice</em></a> on {converted}
+        Last updated: {updated} &mdash; Served from Markdown, automatically converted and cached by <a href="https://github.com/brainwagon/pumice" style="color: #999;"><em>pumice</em></a> on {converted}
     </footer>
 </body>
 </html>
